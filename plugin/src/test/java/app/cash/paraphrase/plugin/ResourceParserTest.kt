@@ -17,6 +17,7 @@ package app.cash.paraphrase.plugin
 
 import app.cash.paraphrase.plugin.model.ResourceName
 import app.cash.paraphrase.plugin.model.StringResource
+import app.cash.paraphrase.plugin.model.XliffName
 import assertk.assertThat
 import assertk.assertions.containsExactly
 import org.junit.Test
@@ -109,6 +110,126 @@ class ResourceParserTest {
     """
       .trimIndent()
       .assertParse()
+  }
+
+  @Test
+  fun parseStringResourceWithClassicPositionalArgument() {
+    """
+    <?xml version="1.0" encoding="utf-8"?>
+    <resources>
+      <string name="test">%1${'$'}s until holiday</string>
+    </resources>
+    """
+      .trimIndent()
+      .assertParse(
+        StringResource(
+          name = ResourceName("test"),
+          description = null,
+          text = "%1\$s until holiday",
+        )
+      )
+  }
+
+  @Test
+  fun parseStringResourceWithXliffWrappedArgument() {
+    """
+    <?xml version="1.0" encoding="utf-8"?>
+    <resources>
+      <string name="test"><xliff:g id="time">%1${'$'}s</xliff:g> until holiday</string>
+    </resources>
+    """
+      .trimIndent()
+      .assertParse(
+        StringResource(
+          name = ResourceName("test"),
+          description = null,
+          text = "%1\$s until holiday",
+          xliffNames = listOf(XliffName(start = 0, end = 4, name = "time")),
+        )
+      )
+  }
+
+  @Test
+  fun parseStringResourceWithTwoXliffArguments() {
+    """
+    <?xml version="1.0" encoding="utf-8"?>
+    <resources>
+      <string name="test"><xliff:g id="time">%1${'$'}s</xliff:g> and <xliff:g id="count">%2${'$'}s</xliff:g></string>
+    </resources>
+    """
+      .trimIndent()
+      .assertParse(
+        StringResource(
+          name = ResourceName("test"),
+          description = null,
+          text = "%1\$s and %2\$s",
+          xliffNames =
+            listOf(
+              XliffName(start = 0, end = 4, name = "time"),
+              XliffName(start = 9, end = 13, name = "count"),
+            ),
+        )
+      )
+  }
+
+  @Test
+  fun parseStringResourceWithNestedXliff() {
+    """
+    <?xml version="1.0" encoding="utf-8"?>
+    <resources>
+      <string name="test"><xliff:g id="outer">A <xliff:g id="inner">%1${'$'}s</xliff:g> B</xliff:g></string>
+    </resources>
+    """
+      .trimIndent()
+      .assertParse(
+        StringResource(
+          name = ResourceName("test"),
+          description = null,
+          text = "A %1\$s B",
+          xliffNames =
+            listOf(
+              XliffName(start = 0, end = 8, name = "outer"),
+              XliffName(start = 2, end = 6, name = "inner"),
+            ),
+        )
+      )
+  }
+
+  @Test
+  fun parseUnformattedStringResource() {
+    """
+    <?xml version="1.0" encoding="utf-8"?>
+    <resources>
+      <string name="test" formatted="false">%1${'$'}s</string>
+    </resources>
+    """
+      .trimIndent()
+      .assertParse(
+        StringResource(
+          name = ResourceName("test"),
+          description = null,
+          text = "%1\$s",
+          formatted = false,
+        )
+      )
+  }
+
+  @Test
+  fun parseStringResourceWithCdataArgument() {
+    """
+    <?xml version="1.0" encoding="utf-8"?>
+    <resources>
+      <string name="test"><![CDATA[%1${'$'}s until holiday]]></string>
+    </resources>
+    """
+      .trimIndent()
+      .assertParse(
+        StringResource(
+          name = ResourceName("test"),
+          description = null,
+          text = "%1\$s until holiday",
+        )
+      )
   }
 
   private fun String.assertParse(vararg expectedResources: StringResource) {

@@ -35,12 +35,46 @@ public fun Context.getString(formattedResource: FormattedResource, locale: ULoca
 
 /** Resolves and returns the final formatted version of the given resource in the default locale. */
 public fun Resources.getString(formattedResource: FormattedResource): String =
-  MessageFormat(getString(formattedResource.id)).format(formattedResource.arguments)
+  formatArguments(
+    pattern = getString(formattedResource.id),
+    arguments = formattedResource.arguments,
+    locale = null,
+  )
 
 /** Resolves and returns the final formatted version of the given resource in the given locale. */
 public fun Resources.getString(formattedResource: FormattedResource, locale: Locale): String =
-  MessageFormat(getString(formattedResource.id), locale).format(formattedResource.arguments)
+  formatArguments(
+    pattern = getString(formattedResource.id),
+    arguments = formattedResource.arguments,
+    locale = locale,
+  )
 
 /** Resolves and returns the final formatted version of the given resource in the given locale. */
 public fun Resources.getString(formattedResource: FormattedResource, locale: ULocale): String =
-  MessageFormat(getString(formattedResource.id), locale).format(formattedResource.arguments)
+  formatArguments(
+    pattern = getString(formattedResource.id),
+    arguments = formattedResource.arguments,
+    locale = locale.toLocale(),
+  )
+
+/**
+ * Formats resources with classic positional string arguments, like `%1$s`, using [String.format],
+ * which the ICU [MessageFormat] does not handle. All other resources keep formatting through
+ * [MessageFormat].
+ */
+internal fun formatArguments(pattern: String, arguments: Any, locale: Locale?): String =
+  if (arguments is Array<*> && pattern.containsClassicPositionalArguments) {
+    if (locale == null) String.format(pattern, *arguments)
+    else String.format(locale, pattern, *arguments)
+  } else {
+    val messageFormat =
+      if (locale == null) MessageFormat(pattern) else MessageFormat(pattern, locale)
+    messageFormat.format(arguments)
+  }
+
+// Matches the classic positional argument syntax accepted by the plugin's ResourceTokenizer:
+// `%s` or `%1$s`, where `%%` is an escaped literal percent sign.
+private val ClassicPositionalArgumentRegex = Regex("%(?:%|(\\d+\\$)?s)")
+
+private val CharSequence.containsClassicPositionalArguments: Boolean
+  get() = ClassicPositionalArgumentRegex.findAll(this).any { it.value != "%%" }

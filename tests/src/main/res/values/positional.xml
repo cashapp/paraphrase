@@ -1,0 +1,10 @@
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.1">
+  <string name="positional_implicit_one">A %s B</string>
+  <string name="positional_implicit_three">A %s B %s C %s D</string>
+  <string name="positional_explicit_one">A %1$s B</string>
+  <string name="positional_explicit_three">A %1$s B %2$s C %3$s D</string>
+  <string name="positional_explicit_reordered">A %3$s B %1$s C %2$s D</string>
+  <string name="positional_escaped_percent">A %%s B %1$s C</string>
+  <string name="positional_xliff_named">A <xliff:g id="first">%1$s</xliff:g> B <xliff:g id="second">%2$s</xliff:g> C</string>
+  <string name="positional_invalid_mixed">A {name} B %1$s C</string>
+</resources>

@@ -34,6 +34,7 @@ import app.cash.paraphrase.plugin.model.TokenizedResource
 import app.cash.paraphrase.plugin.model.TokenizedResource.Token
 import app.cash.paraphrase.plugin.model.TokenizedResource.Token.NamedToken
 import app.cash.paraphrase.plugin.model.TokenizedResource.Token.NumberedToken
+import app.cash.paraphrase.plugin.model.XliffName
 import assertk.assertThat
 import assertk.assertions.isEqualTo
 import org.junit.Test
@@ -290,6 +291,164 @@ class ResourceTokenizerTest {
   fun tokenizeResourceWithInvalidIcuFormat() {
     "Test {{test}}"
       .assertNoTokensWithError("""Bad argument syntax: [at pattern index 6] "{test}}"""")
+  }
+
+  @Test
+  fun tokenizeResourceWithClassicPositionalArgument() {
+    "%1\$s until holiday".assertTokens(Token.PositionalToken(index = 0, name = "p0"))
+  }
+
+  @Test
+  fun tokenizeResourceWithClassicPositionalArguments() {
+    "%1\$s of %2\$s"
+      .assertTokens(
+        Token.PositionalToken(index = 0, name = "p0"),
+        Token.PositionalToken(index = 1, name = "p1"),
+      )
+  }
+
+  @Test
+  fun tokenizeResourceWithImplicitClassicPositionalArguments() {
+    "%s and %s"
+      .assertTokens(
+        Token.PositionalToken(index = 0, name = "p0"),
+        Token.PositionalToken(index = 1, name = "p1"),
+      )
+  }
+
+  @Test
+  fun tokenizeResourceWithReorderedClassicPositionalArguments() {
+    "%3\$s %1\$s %2\$s"
+      .assertTokens(
+        Token.PositionalToken(index = 0, name = "p0"),
+        Token.PositionalToken(index = 1, name = "p1"),
+        Token.PositionalToken(index = 2, name = "p2"),
+      )
+  }
+
+  @Test
+  fun tokenizeResourceWithRepeatedClassicPositionalArgument() {
+    "%1\$s and %1\$s".assertTokens(Token.PositionalToken(index = 0, name = "p0"))
+  }
+
+  @Test
+  fun tokenizeResourceWithEscapedPercentSign() {
+    "100%% pure %1\$s".assertTokens(Token.PositionalToken(index = 0, name = "p0"))
+  }
+
+  @Test
+  fun tokenizeResourceWithNamedClassicPositionalArgument() {
+    assertThat(
+        tokenizeResource(
+          StringResource(
+            name = ResourceName("test"),
+            description = null,
+            text = "%1\$s until holiday",
+            xliffNames = listOf(XliffName(start = 0, end = 4, name = "time")),
+          )
+        )
+      )
+      .isEqualTo(
+        TokenizedResource(
+          name = ResourceName("test"),
+          description = null,
+          tokens = listOf(Token.PositionalToken(index = 0, name = "time")),
+          parsingError = null,
+        )
+      )
+  }
+
+  @Test
+  fun tokenizeResourceWithXliffNameOutsideArgument() {
+    assertThat(
+        tokenizeResource(
+          StringResource(
+            name = ResourceName("test"),
+            description = null,
+            text = "%1\$s until holiday",
+            xliffNames = listOf(XliffName(start = 5, end = 18, name = "time")),
+          )
+        )
+      )
+      .isEqualTo(
+        TokenizedResource(
+          name = ResourceName("test"),
+          description = null,
+          tokens = listOf(Token.PositionalToken(index = 0, name = "p0")),
+          parsingError = null,
+        )
+      )
+  }
+
+  @Test
+  fun tokenizeResourceWithNestedXliffNames() {
+    // Both ranges contain the argument; the innermost one wins.
+    assertThat(
+        tokenizeResource(
+          StringResource(
+            name = ResourceName("test"),
+            description = null,
+            text = "%1\$s until holiday",
+            xliffNames =
+              listOf(
+                XliffName(start = 0, end = 4, name = "inner"),
+                XliffName(start = 0, end = 8, name = "outer"),
+              ),
+          )
+        )
+      )
+      .isEqualTo(
+        TokenizedResource(
+          name = ResourceName("test"),
+          description = null,
+          tokens = listOf(Token.PositionalToken(index = 0, name = "inner")),
+          parsingError = null,
+        )
+      )
+  }
+
+  @Test
+  fun tokenizeResourceMixingIcuAndClassicPositionalArguments() {
+    "{name} %1\$s"
+      .assertNoTokensWithError(
+        "Mixing ICU arguments with classic positional arguments is not supported"
+      )
+  }
+
+  @Test
+  fun tokenizeResourceWithMixedImplicitAndExplicitPositionalArguments() {
+    "%s %2\$s"
+      .assertNoTokensWithError(
+        "Mixing implicit and explicit positional argument indexes is not supported"
+      )
+  }
+
+  @Test
+  fun tokenizeResourceWithSparseClassicPositionalArguments() {
+    "%3\$s!"
+      .assertNoTokensWithError("Positional argument indexes must be contiguous, starting at 1")
+  }
+
+  @Test
+  fun tokenizeResourceIgnoresClassicPositionalArgumentsWhenNotFormatted() {
+    assertThat(
+        tokenizeResource(
+          StringResource(
+            name = ResourceName("test"),
+            description = null,
+            text = "%1\$s until holiday",
+            formatted = false,
+          )
+        )
+      )
+      .isEqualTo(
+        TokenizedResource(
+          name = ResourceName("test"),
+          description = null,
+          tokens = emptyList(),
+          parsingError = null,
+        )
+      )
   }
 
   private fun String.assertTokens(vararg tokens: Token) {

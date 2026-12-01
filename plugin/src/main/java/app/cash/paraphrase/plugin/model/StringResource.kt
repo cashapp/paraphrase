@@ -20,4 +20,19 @@ internal data class StringResource(
   val name: ResourceName,
   val description: String?,
   val text: String,
+  /** The value of the Android `formatted` attribute. Defaults to true when absent. */
+  val formatted: Boolean = true,
+  /**
+   * Named ranges within [text], produced by `<xliff:g id="...">` elements. The range bounds are
+   * character offsets into [text], end-exclusive.
+   */
+  val xliffNames: List<XliffName> = emptyList(),
+)
+
+/** A named range within a string resource, produced by an `<xliff:g id="...">` element. */
+internal data class XliffName(
+  val start: Int,
+  /** Exclusive end offset. */
+  val end: Int,
+  val name: String,
 )

@@ -3,6 +3,10 @@
 ## [Unreleased]
 [Unreleased]: https://github.com/cashapp/paraphrase/compare/0.7.0...HEAD
 
+New:
+
+- Support classic positional string arguments, like `%1$s`, optionally named through `<xliff:g id="...">` elements.
+
 Changed:
 
 - Artifacts are now compiled against Android API 37 and use Java 11 bytecode (to match Compose).

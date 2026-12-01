@@ -33,8 +33,13 @@ import com.ibm.icu.text.MessagePattern.Part.Type.ARG_NUMBER
 import com.ibm.icu.text.MessagePattern.Part.Type.ARG_START
 import com.ibm.icu.text.MessagePattern.Part.Type.ARG_STYLE
 
-/** Parses the given resource and extracts the ICU argument tokens. */
+/** Parses the given resource and extracts the argument tokens. */
 internal fun tokenizeResource(stringResource: StringResource): TokenizedResource {
+  if (stringResource.formatted) {
+    val classicTokenized = stringResource.tokenizeClassicPositionalArguments()
+    if (classicTokenized != null) return classicTokenized
+  }
+
   val pattern =
     try {
       MessagePattern(stringResource.text)
@@ -124,6 +129,77 @@ private fun StringResource.toTokenizedResource(
     parsingError = parsingError,
   )
 
+// region Classic positional arguments
+
+// Matches either an escaped percent sign or a classic positional string argument, like `%s` or
+// `%1$s`. The escaped form must be consumed so it is not mistaken for an argument.
+private val ClassicPositionalArgumentRegex = Regex("%(?:%|(\\d+\\$)?s)")
+
+/**
+ * Returns the resource tokenized as a classic positional string resource, or null if the text
+ * contains no classic positional arguments, in which case the ICU message format handling applies.
+ */
+private fun StringResource.tokenizeClassicPositionalArguments(): TokenizedResource? {
+  val positionalMatches =
+    ClassicPositionalArgumentRegex.findAll(text).filterNot { it.value == "%%" }.toList()
+  if (positionalMatches.isEmpty()) return null
+
+  // Classic positional arguments cannot be mixed with ICU message arguments. Only probe the ICU
+  // pattern if the text can contain one, so that valid positional resources are never rejected for
+  // unrelated ICU parsing quirks.
+  if ('{' in text) {
+    val icuPattern =
+      try {
+        MessagePattern(text)
+      } catch (throwable: Throwable) {
+        return toTokenizedResource(tokens = emptyList(), parsingError = throwable.message)
+      }
+    if (icuPattern.hasNamedArguments() || icuPattern.hasNumberedArguments()) {
+      return toTokenizedResource(
+        tokens = emptyList(),
+        parsingError = "Mixing ICU arguments with classic positional arguments is not supported",
+      )
+    }
+  }
+
+  val explicitIndexes = positionalMatches.mapNotNull {
+    it.groupValues[1].removeSuffix("$").toIntOrNull()
+  }
+  val hasExplicit = explicitIndexes.isNotEmpty()
+  val hasImplicit = explicitIndexes.size != positionalMatches.size
+  if (hasExplicit && hasImplicit) {
+    return toTokenizedResource(
+      tokens = emptyList(),
+      parsingError = "Mixing implicit and explicit positional argument indexes is not supported",
+    )
+  }
+
+  val matchIndexes = if (hasExplicit) explicitIndexes else positionalMatches.indices.map { it + 1 }
+
+  val distinctIndexes = matchIndexes.distinct().sorted()
+  if (distinctIndexes != (1..distinctIndexes.size).toList()) {
+    return toTokenizedResource(
+      tokens = emptyList(),
+      parsingError = "Positional argument indexes must be contiguous, starting at 1",
+    )
+  }
+
+  val tokens = distinctIndexes.map { index ->
+    val firstMatch = positionalMatches[matchIndexes.indexOf(index)]
+    val xliffName =
+      xliffNames
+        .filter { range ->
+          firstMatch.range.first >= range.start && firstMatch.range.last < range.end
+        }
+        .minByOrNull { it.end - it.start } // The innermost containing range wins.
+    Token.PositionalToken(index = index - 1, name = xliffName?.name ?: "p${index - 1}")
+  }
+
+  return toTokenizedResource(tokens = tokens)
+}
+
+// endregion
+
 private fun MessagePattern.getToken(identifier: Part, type: TokenType): Token =
   when (identifier.type) {
     ARG_NAME -> NamedToken(name = getSubstring(identifier), type = type)
@@ -142,6 +218,7 @@ private fun MessagePattern.partsIterator(): Iterator<Part> =
 
 internal enum class TokenType {
   None,
+  String,
   Number,
   Date,
   Time,

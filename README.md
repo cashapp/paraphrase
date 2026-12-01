@@ -33,6 +33,19 @@ In the `strings.xml` file within the module:
 
 For more information on the ICU message format, see the [ICU docs](https://unicode-org.github.io/icu/userguide/format_parse/messages).
 
+Classic positional string arguments are also supported:
+
+```xml
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.1">
+  <!-- Time until the holiday starts. -->
+  <string name="countdown">%1$s until holiday</string>
+  <!-- The xliff:g element optionally gives the argument a name. -->
+  <string name="countdown_named"><xliff:g id="time">%1$s</xliff:g> until holiday</string>
+</resources>
+```
+
+Those generate `countdown(p0: String)` and `countdown_named(time: String)` functions, respectively. Mixing classic positional arguments and ICU arguments in one string is not supported. Other format specifiers, like `%d`, are not supported yet.
+
 ### Step 3: Generate the Formatted Resources
 
 Build the module:

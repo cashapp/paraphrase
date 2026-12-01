@@ -30,5 +30,12 @@ internal data class TokenizedResource(
     data class NamedToken(val name: String, override val type: TokenType) : Token
 
     data class NumberedToken(val number: Int, override val type: TokenType) : Token
+
+    /** A classic positional string argument, like `%1$s`. The [index] is 0-based. */
+    data class PositionalToken(
+      val index: Int,
+      val name: String,
+      override val type: TokenType = TokenType.String,
+    ) : Token
   }
 }

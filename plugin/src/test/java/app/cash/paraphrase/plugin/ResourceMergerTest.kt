@@ -26,6 +26,7 @@ import app.cash.paraphrase.plugin.model.PublicResource
 import app.cash.paraphrase.plugin.model.ResourceFolder
 import app.cash.paraphrase.plugin.model.ResourceName
 import app.cash.paraphrase.plugin.model.TokenizedResource
+import app.cash.paraphrase.plugin.model.TokenizedResource.Token
 import app.cash.paraphrase.plugin.model.TokenizedResource.Token.NamedToken
 import app.cash.paraphrase.plugin.model.TokenizedResource.Token.NumberedToken
 import assertk.assertThat
@@ -57,6 +58,37 @@ class ResourceMergerTest {
       )
     assertThat(result!!.visibility).isEqualTo(MergedResource.Visibility.Public)
     assertThat(result.deprecation).isEqualTo(Deprecation.None)
+  }
+
+  @Test
+  fun mergePositionalTokensOrdersArgumentsByIndex() {
+    val result =
+      mergeResources(
+        name = ResourceName("test"),
+        tokenizedResources =
+          mapOf(
+            ResourceFolder.Default to
+              TokenizedResource(
+                name = ResourceName("test"),
+                description = null,
+                tokens =
+                  listOf(
+                    Token.PositionalToken(index = 2, name = "p2"),
+                    Token.PositionalToken(index = 0, name = "p0"),
+                    Token.PositionalToken(index = 1, name = "p1"),
+                  ),
+                parsingError = null,
+              )
+          ),
+        publicResources = emptyList(),
+      )
+    assertThat(result!!.hasContiguousNumberedTokens).isEqualTo(true)
+    assertThat(result.arguments)
+      .containsExactly(
+        Argument("0", "p0", String::class),
+        Argument("1", "p1", String::class),
+        Argument("2", "p2", String::class),
+      )
   }
 
   @Test

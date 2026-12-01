@@ -40,6 +40,7 @@ import java.time.OffsetTime
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import kotlin.Number as KotlinNumber
+import kotlin.String as KotlinString
 import kotlin.reflect.KClass
 import kotlin.time.Duration as KotlinDuration
 
@@ -56,6 +57,7 @@ internal fun resolveArgumentType(tokenTypes: List<TokenType>): KClass<*>? =
   when (resolveCompatibleTokenType(tokenTypes)) {
     null -> null
     None -> Any::class
+    TokenType.String -> KotlinString::class
     Choice,
     Number,
     Plural,
@@ -119,6 +121,7 @@ private val compatibleTokenTypes: Map<TokenType, List<TokenType>> =
     Choice to listOf(Number, Ordinal, Plural, SelectOrdinal, SpellOut),
     Plural to listOf(Choice, Number, Ordinal, SelectOrdinal, SpellOut),
     Select to emptyList(),
+    TokenType.String to emptyList(),
     SelectOrdinal to listOf(Ordinal),
     NoArg to emptyList(),
   )

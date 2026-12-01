@@ -23,6 +23,7 @@ import app.cash.paraphrase.plugin.model.TokenizedResource
 import app.cash.paraphrase.plugin.model.TokenizedResource.Token
 import app.cash.paraphrase.plugin.model.TokenizedResource.Token.NamedToken
 import app.cash.paraphrase.plugin.model.TokenizedResource.Token.NumberedToken
+import app.cash.paraphrase.plugin.model.TokenizedResource.Token.PositionalToken
 
 internal fun mergeResources(
   name: ResourceName,
@@ -39,12 +40,21 @@ internal fun mergeResources(
           when (it) {
             is NamedToken -> it.name
             is NumberedToken -> it.number.toString()
+            is PositionalToken -> it.index.toString()
           }
         }
         .size
 
     val tokenNumbers =
-      defaultResource.tokens.filterIsInstance<NumberedToken>().mapTo(mutableSetOf()) { it.number }
+      defaultResource.tokens
+        .mapNotNull { token ->
+          when (token) {
+            is NumberedToken -> token.number
+            is PositionalToken -> token.index
+            else -> null
+          }
+        }
+        .toSet()
 
     (0 until argumentCount).toSet() == tokenNumbers
   }
@@ -64,8 +74,15 @@ internal fun mergeResources(
     } else {
       MergedResource.Deprecation.None
     }
+
+  // Classic positional arguments bind by position, so the generated argument array must follow the
+  // index order. For all other tokens the declaration order is kept (the sort below is stable and
+  // non-positional tokens all sort last with an equal key).
+  val orderedTokens =
+    defaultResource.tokens.sortedBy { token -> (token as? PositionalToken)?.index ?: Int.MAX_VALUE }
+
   val arguments =
-    defaultResource.tokens
+    orderedTokens
       .groupBy { it.argumentKey }
       .mapValues { (argumentKey, tokens) ->
         resolveArgumentType(tokens.map { it.type })?.let { argumentType ->
@@ -94,6 +111,7 @@ private val Token.argumentKey: String
     when (this) {
       is NamedToken -> name
       is NumberedToken -> number.toString()
+      is PositionalToken -> index.toString()
     }
 
 private val Token.argumentName: String
@@ -101,6 +119,7 @@ private val Token.argumentName: String
     when (this) {
       is NamedToken -> name
       is NumberedToken -> "arg$number"
+      is PositionalToken -> name
     }
 
 /**
