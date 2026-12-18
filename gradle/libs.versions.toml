@@ -5,7 +5,7 @@ lint = "32.5.3"
 
 [libraries]
 agp = { module = "com.android.tools.build:gradle", version.ref = "agp" }
-androidActivityCompose = "androidx.activity:activity-compose:1.13.0"
+androidActivityCompose = "androidx.activity:activity-compose:1.13.1"
 androidAnnotation = "androidx.annotation:annotation:1.11.0"
 androidCollection = "androidx.collection:collection:1.7.0"
 androidTestRunner = "androidx.test:runner:1.7.0"
